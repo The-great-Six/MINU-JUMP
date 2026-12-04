@@ -82,7 +82,8 @@ export function loadMinu() {
 }
 
 // (x, y) = 발 위치(가운데 아래)
-export function drawMinu(ctx, x, y, state, facing, t, sx = 1, sy = 1) {
+// opts.face: 얼굴 사진 키(idle/jump/fall), opts.red: 0~1 빨개지는 정도
+export function drawMinu(ctx, x, y, state, facing, t, sx = 1, sy = 1, opts = {}) {
   const img = images[state] || images.idle;
   ctx.save();
   ctx.translate(x, y);
@@ -93,7 +94,8 @@ export function drawMinu(ctx, x, y, state, facing, t, sx = 1, sy = 1) {
     const w = h * (img.width / img.height);
     ctx.drawImage(img, -w / 2, -h + MINU_SPRITE.offsetY, w, h);
   } else {
-    drawPlaceholder(ctx, state, t, faces[state] || faces.idle);
+    const fk = opts.face || state;
+    drawPlaceholder(ctx, state, t, faces[fk] || faces.idle, opts.red || 0, opts.fat || 0);
   }
   ctx.restore();
 }
@@ -104,7 +106,24 @@ function ell(ctx, x, y, rx, ry, rot = 0) {
 }
 
 // 임시 민우 (동글동글한 아이). 원점 = 발, 오른쪽을 바라봄
-function drawPlaceholder(ctx, state, t, face) {
+// 얼굴에 빨간색 입히기 (투명한 가장자리는 유지)
+let tintCv = null;
+function tinted(face, red) {
+  if (!tintCv) tintCv = document.createElement('canvas');
+  tintCv.width = face.width; tintCv.height = face.height;
+  const g = tintCv.getContext('2d');
+  g.clearRect(0, 0, face.width, face.height);
+  g.globalCompositeOperation = 'source-over';
+  g.drawImage(face, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = `rgba(255,20,20,${red})`;
+  g.fillRect(0, 0, face.width, face.height);
+  g.globalCompositeOperation = 'source-over';
+  return tintCv;
+}
+
+function drawPlaceholder(ctx, state, t, face, red = 0, fat = 0) {
+  const ax = fat * 9; // 뚱뚱해지면 팔/다리가 바깥으로
   const line = '#5a3b2e';
   ctx.lineWidth = 2.4;
   ctx.strokeStyle = line;
@@ -113,27 +132,36 @@ function drawPlaceholder(ctx, state, t, face) {
 
   // 발
   ctx.fillStyle = '#6d8fe0';
-  if (state === 'idle') { ell(ctx, -8, -4, 7, 4.5); ctx.fill(); ctx.stroke(); ell(ctx, 9, -4, 7, 4.5); ctx.fill(); ctx.stroke(); }
-  else if (state === 'jump') { ell(ctx, -6, -3, 6, 4.5, 0.5); ctx.fill(); ctx.stroke(); ell(ctx, 8, -6, 6, 4.5, -0.4); ctx.fill(); ctx.stroke(); }
-  else { ell(ctx, -10, -6, 6, 4.5, -0.6); ctx.fill(); ctx.stroke(); ell(ctx, 11, -3, 6, 4.5, 0.6); ctx.fill(); ctx.stroke(); }
+  const lx = ax * 0.5;
+  if (state === 'idle') { ell(ctx, -8 - lx, -4, 7, 4.5); ctx.fill(); ctx.stroke(); ell(ctx, 9 + lx, -4, 7, 4.5); ctx.fill(); ctx.stroke(); }
+  else if (state === 'jump') { ell(ctx, -6 - lx, -3, 6, 4.5, 0.5); ctx.fill(); ctx.stroke(); ell(ctx, 8 + lx, -6, 6, 4.5, -0.4); ctx.fill(); ctx.stroke(); }
+  else { ell(ctx, -10 - lx, -6, 6, 4.5, -0.6); ctx.fill(); ctx.stroke(); ell(ctx, 11 + lx, -3, 6, 4.5, 0.6); ctx.fill(); ctx.stroke(); }
 
   // 팔
   ctx.fillStyle = '#ffe0c2';
   if (state === 'jump') {
-    ell(ctx, -18, by - 14, 5, 8, -0.5); ctx.fill(); ctx.stroke();
-    ell(ctx, 20, by - 14, 5, 8, 0.5); ctx.fill(); ctx.stroke();
+    ell(ctx, -18 - ax, by - 14, 5, 8, -0.5); ctx.fill(); ctx.stroke();
+    ell(ctx, 20 + ax, by - 14, 5, 8, 0.5); ctx.fill(); ctx.stroke();
   } else if (state === 'fall') {
     const w = Math.sin(t * 20) * 0.3;
-    ell(ctx, -21, by - 4, 5, 8, -1.1 + w); ctx.fill(); ctx.stroke();
-    ell(ctx, 22, by - 4, 5, 8, 1.1 - w); ctx.fill(); ctx.stroke();
+    ell(ctx, -21 - ax, by - 4, 5, 8, -1.1 + w); ctx.fill(); ctx.stroke();
+    ell(ctx, 22 + ax, by - 4, 5, 8, 1.1 - w); ctx.fill(); ctx.stroke();
   } else {
-    ell(ctx, -19, by + 8, 5, 7, 0.3); ctx.fill(); ctx.stroke();
-    ell(ctx, 20, by + 8, 5, 7, -0.3); ctx.fill(); ctx.stroke();
+    ell(ctx, -19 - ax, by + 8, 5, 7, 0.3); ctx.fill(); ctx.stroke();
+    ell(ctx, 20 + ax, by + 8, 5, 7, -0.3); ctx.fill(); ctx.stroke();
   }
 
   // 몸 (옷)
   ctx.fillStyle = '#ffd166';
-  if (face) { ell(ctx, 1, by + 12, 16, 12); ctx.fill(); ctx.stroke(); }
+  if (face) {
+    ell(ctx, 1, by + 12 - fat * 2, 16 + fat * 11, 12 + fat * 5); ctx.fill(); ctx.stroke();
+    if (fat > 0.05) { // 배꼽 + 볼록한 배 하이라이트
+      ctx.fillStyle = `rgba(255,255,255,${0.45 * fat})`;
+      ell(ctx, -7, by + 6, 6 * fat, 3.5 * fat, -0.4); ctx.fill();
+      ctx.fillStyle = `rgba(90,59,46,${fat})`;
+      ell(ctx, 1, by + 15, 1.6, 2.2); ctx.fill();
+    }
+  }
   else { ell(ctx, 1, by + 14, 15, 10); ctx.fill(); ctx.stroke(); }
 
   // 사진 얼굴 모드
@@ -141,13 +169,13 @@ function drawPlaceholder(ctx, state, t, face) {
     const hrx = FACE_RX;
     const hry = hrx * face.height / face.width;
     const hx = 1, hy = by + 10 - hry; // 얼굴 아래쪽이 몸 위에 살짝 겹치게
-    ctx.drawImage(face, hx - hrx, hy - hry, hrx * 2, hry * 2);
+    ctx.drawImage(red > 0.01 ? tinted(face, red) : face, hx - hrx, hy - hry, hrx * 2, hry * 2);
     // 큰 얼굴에 가려지지 않게 점프 때 손은 얼굴 옆에 다시 그림
     if (state === 'jump') {
       ctx.fillStyle = '#ffe0c2';
       ctx.lineWidth = 2.4;
-      ell(ctx, -hrx - 2, hy + 4, 5, 8, -0.4); ctx.fill(); ctx.stroke();
-      ell(ctx, hrx + 4, hy + 4, 5, 8, 0.4); ctx.fill(); ctx.stroke();
+      ell(ctx, -hrx - 2 - ax * 0.5, hy + 4, 5, 8, -0.4); ctx.fill(); ctx.stroke();
+      ell(ctx, hrx + 4 + ax * 0.5, hy + 4, 5, 8, 0.4); ctx.fill(); ctx.stroke();
     }
     return;
   }
