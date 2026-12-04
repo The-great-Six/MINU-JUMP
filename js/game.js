@@ -111,7 +111,7 @@ function spawnRow() {
   const pSpring = h > 60 ? 0.06 : 0;
   const pCrumble = h > 40 ? lerp(0.05, 0.22, d) : 0;
   const pMove = h > 20 ? lerp(0.08, 0.38, d) : 0;
-  const pThunder = h > 120 ? lerp(0.05, 0.13, d) : 0;
+  const pThunder = h > 80 ? lerp(0.10, 0.22, d) : 0;
   const r = Math.random();
   let type = 'normal';
   if (r < pSpring) type = 'spring';
